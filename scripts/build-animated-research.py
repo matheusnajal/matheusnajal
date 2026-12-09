@@ -27,11 +27,22 @@ def wave(y, control):
 
 
 ocean_source = ET.parse(ASSETS / 'research-mental-health.svg').getroot()
-lens_source = ET.parse(ASSETS / 'research-lensing.svg').getroot()
+lens_tree = ET.parse(ASSETS / 'research-lensing.svg')
+lens_source = lens_tree.getroot()
+
+# Atualiza o subtítulo no SVG base de lente gravitacional
+updated_lens = False
+for node in lens_source.iter():
+    if node.text and 'paper planned' in node.text.lower():
+        node.text = 'Point-mass simulator · Python, NumPy, PyQt6'
+        updated_lens = True
+if updated_lens:
+    lens_tree.write(ASSETS / 'research-lensing.svg', encoding='utf-8')
+
 ocean_text = ''.join(ET.tostring(node, encoding='unicode') for node in ocean_source.findall(f'{{{NS}}}text'))
 lens_base = ''.join(ET.tostring(node, encoding='unicode') for node in lens_source if node.tag != f'{{{NS}}}title')
 
-with tempfile.TemporaryDirectory(prefix='exsideribus-research-') as temp_dir:
+with tempfile.TemporaryDirectory(prefix='matheusnajal-research-') as temp_dir:
     temp = Path(temp_dir)
     ocean_frames, lens_frames = [], []
     for i in range(80):
@@ -46,25 +57,25 @@ with tempfile.TemporaryDirectory(prefix='exsideribus-research-') as temp_dir:
         x = 294 + x0 * math.cos(rotation) - y0 * math.sin(rotation)
         y = 76 + x0 * math.sin(rotation) + y0 * math.cos(rotation)
         light = '<g fill="#fff">'
-        for j in range(8,0,-1):
-            tail_angle = phase - j*.055
-            tx0, ty0 = 100*math.cos(tail_angle), 34*math.sin(tail_angle)
-            tx = 294 + tx0*math.cos(rotation)-ty0*math.sin(rotation)
-            ty = 76 + tx0*math.sin(rotation)+ty0*math.cos(rotation)
+        for j in range(8, 0, -1):
+            tail_angle = phase - j * .055
+            tx0, ty0 = 100 * math.cos(tail_angle), 34 * math.sin(tail_angle)
+            tx = 294 + tx0 * math.cos(rotation) - ty0 * math.sin(rotation)
+            ty = 76 + tx0 * math.sin(rotation) + ty0 * math.cos(rotation)
             light += f'<circle cx="{tx:.3f}" cy="{ty:.3f}" r="2" opacity="{.45*(1-j/9):.3f}"/>'
         light += f'<circle cx="{x:.3f}" cy="{y:.3f}" r="9" opacity=".09"/><circle cx="{x:.3f}" cy="{y:.3f}" r="5.5" opacity=".28"/><circle cx="{x:.3f}" cy="{y:.3f}" r="3.4"/></g>'
 
         for slug, body, title, frames in [
             ('ocean', ocean, 'Depths of the Mind VR — Published at SeGAH 2026', ocean_frames),
-            ('lensing', lens_base+light, 'Gravitational lensing simulator — paper planned', lens_frames),
+            ('lensing', lens_base + light, 'Gravitational lensing — Point-mass simulator (Python, NumPy, PyQt6)', lens_frames),
         ]:
             source = temp / f'{slug}.svg'
             source.write_text(wrap(body, title), encoding='utf-8')
             frame = temp / f'{slug}-{i:03}.png'
-            run('convert','-background','none',str(source),str(frame))
+            run('rsvg-convert', str(source), '-o', str(frame))
             frames.append(str(frame))
     palette = temp / 'palette.png'
-    run('convert',ocean_frames[0],lens_frames[0],'+append','-colors','256','-unique-colors',str(palette))
-    for frames, target in [(ocean_frames,'research-mental-health.gif'), (lens_frames,'research-lensing.gif')]:
-        run('convert','-delay','10','-loop','0',*frames,'+dither','-remap',str(palette),'-layers','Optimize',str(ASSETS/target))
+    run('convert', ocean_frames[0], lens_frames[0], '+append', '-colors', '256', '-unique-colors', str(palette))
+    for frames, target in [(ocean_frames, 'research-mental-health.gif'), (lens_frames, 'research-lensing.gif')]:
+        run('convert', '-delay', '10', '-loop', '0', *frames, '+dither', '-remap', str(palette), '-layers', 'Optimize', str(ASSETS / target))
 print('Animated research cards: 580x260, 80 frames each, 8-second seamless loops.')
